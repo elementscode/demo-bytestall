@@ -1,4 +1,4 @@
-import { getAppUrl, sql } from "@elements/app";
+import { getAppUrl, db } from "@elements/app";
 import { stripe, testCheckout } from "#app/shared/stripe";
 import { ensureWebhook } from "#app/shared/stripe-webhook";
 import { DOWNLOAD_DAYS } from "#app/shared/services/downloads";
@@ -36,7 +36,7 @@ export async function startCheckout(item: CheckoutItem): Promise<string> {
     cancel_url: `${getAppUrl()}/products/${item.slug}`,
   });
 
-  sql(`update orders set stripeSessionId = ${checkout.id} where id = ${item.orderId}`);
+  db.query`update orders set stripeSessionId = ${checkout.id} where id = ${item.orderId}`;
 
   return checkout.url!;
 }
@@ -70,7 +70,7 @@ export async function fulfillCheckout(sessionId: string): Promise<Fulfillment> {
  * can both report the same payment.
  */
 export function recordPayment(orderId: string, sessionId: string, amountCents: number): boolean {
-  let flipped = sql(`
+  let flipped = db.query`
     update orders
        set status = 'paid',
            paidAt = now(),
@@ -79,7 +79,7 @@ export function recordPayment(orderId: string, sessionId: string, amountCents: n
            amountCents = ${amountCents}
      where id = ${orderId} and status = 'pending'
     returning id
-  `).first();
+  `.first();
 
   if (!flipped) {
     return false;

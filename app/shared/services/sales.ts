@@ -1,4 +1,4 @@
-import { Channel, email, sql } from "@elements/app";
+import { Channel, email, db } from "@elements/app";
 import { isUserAdminOrThrow } from "#app/shared/services/admin";
 import { DOWNLOAD_DAYS, DOWNLOAD_LIMIT } from "#app/shared/services/downloads";
 import { libraryToken } from "#app/shared/services/links";
@@ -40,7 +40,7 @@ export interface Dashboard {
 export const salesChannel = new Channel<{ event: "refresh" }>("sales");
 
 export function loadDashboard(): Dashboard {
-  let totals = sql<Omit<Dashboard, "products" | "sales">>(`
+  let totals = db.query<Omit<Dashboard, "products" | "sales">>`
     select coalesce(sum(amountCents), 0)::int as revenueCents,
            count(*)::int as salesCount,
            coalesce(sum(amountCents) filter (where paidAt > now() - interval '7 days'), 0)::int as revenueWeekCents,
@@ -49,9 +49,9 @@ export function loadDashboard(): Dashboard {
            count(distinct email)::int as buyers
       from orders
      where status = 'paid'
-  `).firstOrThrow();
+  `.firstOrThrow();
 
-  let products = sql<ProductStat>(`
+  let products = db.query<ProductStat>`
     select p.id,
            p.title,
            (select count(*)::int from orders o where o.productId = p.id and o.status = 'paid') as sales,
@@ -59,16 +59,16 @@ export function loadDashboard(): Dashboard {
            (select count(*)::int from downloads d join orders o on o.id = d.orderId where o.productId = p.id) as downloads
       from products p
      order by revenueCents desc, p.title
-  `).all();
+  `.all();
 
-  let sales = sql<Sale>(`
+  let sales = db.query<Sale>`
     select o.id, o.email, p.title as productTitle, o.amountCents, o.paidAt, o.downloadCount, o.expiresAt
       from orders o
       join products p on p.id = o.productId
      where o.status = 'paid'
      order by o.paidAt desc
      limit 100
-  `).all();
+  `.all();
 
   return { ...totals, products, sales };
 }
@@ -87,21 +87,21 @@ export function fetchDashboard(): Dashboard {
  */
 export function sendDownloadEmail(orderId: string, reissue: boolean) {
   if (reissue) {
-    sql(`
+    db.query`
       update orders
          set downloadToken = encode(gen_random_bytes(24), 'hex'),
              downloadCount = 0,
              expiresAt = now() + make_interval(days => ${DOWNLOAD_DAYS})
        where id = ${orderId} and status = 'paid'
-    `);
+    `;
   }
 
-  let order = sql<{ email: string; productTitle: string; downloadToken: string; expiresAt: Date }>(`
+  let order = db.query<{ email: string; productTitle: string; downloadToken: string; expiresAt: Date }>`
     select o.email, p.title as productTitle, o.downloadToken, o.expiresAt
       from orders o
       join products p on p.id = o.productId
      where o.id = ${orderId} and o.status = 'paid'
-  `).firstOrThrow("order not found");
+  `.firstOrThrow("order not found");
 
 
   email({

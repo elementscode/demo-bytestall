@@ -1,4 +1,4 @@
-import { sql, session, AuthError } from "@elements/app";
+import { session, AuthError, db } from "@elements/app";
 
 interface User {
   id: string;
@@ -13,11 +13,11 @@ export function signin(email: string, password: string) {
     throw new AuthError("enter your email and password");
   }
 
-  let user = sql<User>(`
+  let user = db.query<User>`
     select id, name from users
      where email = ${address}
        and passwordHash = crypt(${password}, passwordHash)
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError("invalid email or password");

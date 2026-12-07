@@ -1,4 +1,4 @@
-import { Request, Response, sql } from "@elements/app";
+import { Request, Response, db } from "@elements/app";
 import { fulfillCheckout } from "#app/shared/checkout";
 import { testCheckout } from "#app/shared/stripe";
 import { findOrderLink, libraryToken } from "#app/shared/services/links";
@@ -7,13 +7,13 @@ import html from "./template";
 /** The paid order behind a session id: asked of Stripe, or read back for a test checkout. */
 async function paidOrderId(sessionId: string): Promise<string> {
   if (testCheckout()) {
-    return sql<{ id: string }>(`
+    return db.query<{ id: string }>`
       select id
       from orders
       where
         stripeSessionId = ${sessionId}
         and status = 'paid'
-    `).first()?.id ?? "";
+    `.first()?.id ?? "";
   }
 
   let result = await fulfillCheckout(sessionId);

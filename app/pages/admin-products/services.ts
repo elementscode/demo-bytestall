@@ -1,4 +1,4 @@
-import { File, sql, ValidationError } from "@elements/app";
+import { File, ValidationError, db } from "@elements/app";
 import { isUserAdminOrThrow } from "#app/shared/services/admin";
 
 export interface ProductRow {
@@ -63,12 +63,12 @@ export function sniffFileType(data: Uint8Array): "application/pdf" | "applicatio
 }
 
 export function listProductRows(): ProductRow[] {
-  return sql<ProductRow>(`
+  return db.query<ProductRow>`
     select p.id, p.slug, p.title, p.priceCents, p.coverHash, p.fileName, p.fileType, p.fileSize,
            (select count(*)::int from orders o where o.productId = p.id and o.status = 'paid') as sales
       from products p
      order by p.createdAt desc
-  `).all();
+  `.all();
 }
 
 /** @rpc */
@@ -116,18 +116,18 @@ export function createProduct(form: NewProduct): ProductRow[] {
   }
 
   let base = slugify(title);
-  let taken = sql<{ slug: string }>(`select slug from products where slug = ${base} or slug like ${base + "-%"}`).all();
+  let taken = db.query<{ slug: string }>`select slug from products where slug = ${base} or slug like ${base + "-%"}`.all();
   let slug = base;
 
   for (let n = 2; taken.some((t) => t.slug === slug); n++) {
     slug = `${base}-${n}`;
   }
 
-  sql(`
+  db.query`
     insert into products (slug, title, description, priceCents, coverType, coverData, fileName, fileType, fileSize, fileData)
          values (${slug}, ${title}, ${description}, ${priceCents}, ${cover!.contentType}, ${cover!.data},
                  ${file!.name}, ${fileType}, ${file!.size}, ${file!.data})
-  `);
+  `;
 
   return listProductRows();
 }

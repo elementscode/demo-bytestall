@@ -1,4 +1,4 @@
-import { ForbiddenError, sql } from "@elements/app";
+import { ForbiddenError, db } from "@elements/app";
 import { recordPayment } from "#app/shared/checkout";
 import { testCheckout } from "#app/shared/stripe";
 
@@ -16,7 +16,7 @@ export interface TestOrder {
 
 /** A pending order on the test checkout, or undefined once paid or unknown. */
 export function findTestOrder(orderId: string): TestOrder | undefined {
-  return sql<TestOrder>(`
+  return db.query<TestOrder>`
     select
       o.id,
       o.email,
@@ -32,7 +32,7 @@ export function findTestOrder(orderId: string): TestOrder | undefined {
     where
       o.id = ${orderId}
       and o.status = 'pending'
-  `).first();
+  `.first();
 }
 
 /**
@@ -46,13 +46,13 @@ export function payTestOrder(orderId: string): string {
     throw new ForbiddenError("The test checkout is off.");
   }
 
-  let order = sql<{ amountCents: number }>(`
+  let order = db.query<{ amountCents: number }>`
     select amountCents
     from orders
     where
       id = ${orderId}
       and status = 'pending'
-  `).firstOrThrow("order not found");
+  `.firstOrThrow("order not found");
 
   let sessionId = `test_${orderId}`;
   recordPayment(orderId, sessionId, order.amountCents);

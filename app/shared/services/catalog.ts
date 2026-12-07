@@ -1,4 +1,4 @@
-import { sql } from "@elements/app";
+import { db } from "@elements/app";
 
 export interface Product {
   id: string;
@@ -49,17 +49,17 @@ export function formatDate(d: Date): string {
 }
 
 export function listProducts(): Product[] {
-  return sql<Product>(`
+  return db.query<Product>`
     select id, slug, title, description, priceCents, coverHash, fileName, fileType, fileSize, createdAt
       from products
      order by createdAt desc
-  `).all();
+  `.all();
 }
 
 export function findProduct(slug: string): Product | undefined {
-  return sql<Product>(`
+  return db.query<Product>`
     select id, slug, title, description, priceCents, coverHash, fileName, fileType, fileSize, createdAt
       from products
      where slug = ${slug}
-  `).first();
+  `.first();
 }

@@ -1,4 +1,4 @@
-import { sql } from "@elements/app";
+import { db } from "@elements/app";
 import { DOWNLOAD_LIMIT } from "#app/shared/services/downloads";
 
 export interface DownloadLink {
@@ -19,18 +19,18 @@ export interface DownloadLink {
 }
 
 export function findLink(token: string): DownloadLink | undefined {
-  return sql<DownloadLink>(`
+  return db.query<DownloadLink>`
     select o.id as orderId, o.email, p.id as productId, p.title as productTitle, p.slug as productSlug,
            p.coverHash, p.fileName, p.fileType, p.fileSize,
            o.amountCents, o.paidAt, o.downloadToken, o.downloadCount, o.expiresAt
       from orders o
       join products p on p.id = o.productId
      where o.downloadToken = ${token} and o.status = 'paid'
-  `).first();
+  `.first();
 }
 
 export function linksForEmail(email: string): DownloadLink[] {
-  return sql<DownloadLink>(`
+  return db.query<DownloadLink>`
     select o.id as orderId, o.email, p.id as productId, p.title as productTitle, p.slug as productSlug,
            p.coverHash, p.fileName, p.fileType, p.fileSize,
            o.amountCents, o.paidAt, o.downloadToken, o.downloadCount, o.expiresAt
@@ -38,19 +38,19 @@ export function linksForEmail(email: string): DownloadLink[] {
       join products p on p.id = o.productId
      where o.email = ${email} and o.status = 'paid'
      order by o.paidAt desc
-  `).all();
+  `.all();
 }
 
 export function libraryToken(email: string): string {
-  return sql<{ token: string }>(`
+  return db.query<{ token: string }>`
     insert into libraries (email) values (${email})
     on conflict (email) do update set email = excluded.email
     returning token
-  `).firstOrThrow().token;
+  `.firstOrThrow().token;
 }
 
 export function findOrderLink(orderId: string): DownloadLink | undefined {
-  let row = sql<{ downloadToken: string }>(`select downloadToken from orders where id = ${orderId}`).first();
+  let row = db.query<{ downloadToken: string }>`select downloadToken from orders where id = ${orderId}`.first();
 
   return row ? findLink(row.downloadToken) : undefined;
 }
@@ -68,7 +68,7 @@ export interface SpentDownload {
  * download.
  */
 export function spendDownload(token: string): SpentDownload | undefined {
-  let order = sql<{ id: string; productId: string }>(`
+  let order = db.query<{ id: string; productId: string }>`
     update orders
        set downloadCount = downloadCount + 1
      where downloadToken = ${token}
@@ -76,15 +76,15 @@ export function spendDownload(token: string): SpentDownload | undefined {
        and downloadCount < ${DOWNLOAD_LIMIT}
        and expiresAt > now()
     returning id, productId
-  `).first();
+  `.first();
 
   if (!order) {
     return undefined;
   }
 
-  sql(`insert into downloads (orderId) values (${order.id})`);
+  db.query`insert into downloads (orderId) values (${order.id})`;
 
-  return sql<SpentDownload>(`
+  return db.query<SpentDownload>`
     select fileName, fileType, fileData from products where id = ${order.productId}
-  `).firstOrThrow();
+  `.firstOrThrow();
 }

@@ -1,4 +1,4 @@
-import { test, assert, equal, session, sql } from "@elements/app";
+import { test, assert, equal, session, db } from "@elements/app";
 import { recordPayment } from "#app/shared/checkout";
 import { DOWNLOAD_LIMIT, linkState } from "#app/shared/services/downloads";
 import { findLink, libraryToken, linksForEmail, spendDownload } from "#app/shared/services/links";
@@ -16,22 +16,22 @@ function uniqueEmail(name: string): string {
 }
 
 function makeProduct(name: string, priceCents: number): string {
-  return sql<{ id: string }>(`
+  return db.query<{ id: string }>`
     insert into products (slug, title, description, priceCents, coverType, coverData, fileName, fileType, fileSize, fileData)
          values (${unique(name)}, ${"Title " + name}, 'about it', ${priceCents}, 'image/png', ${new Uint8Array([1, 2, 3])},
                  ${name + ".pdf"}, 'application/pdf', 4, ${new TextEncoder().encode("%PDF")})
       returning id
-  `).firstOrThrow().id;
+  `.firstOrThrow().id;
 }
 
 function makeOrder(email: string, productId: string, amountCents: number): string {
-  return sql<{ id: string }>(`
+  return db.query<{ id: string }>`
     insert into orders (email, productId, amountCents) values (${email}, ${productId}, ${amountCents}) returning id
-  `).firstOrThrow().id;
+  `.firstOrThrow().id;
 }
 
 function tokenOf(orderId: string): string {
-  return sql<{ downloadToken: string }>(`select downloadToken from orders where id = ${orderId}`).firstOrThrow().downloadToken;
+  return db.query<{ downloadToken: string }>`select downloadToken from orders where id = ${orderId}`.firstOrThrow().downloadToken;
 }
 
 test("recording a payment", () => {
@@ -42,10 +42,10 @@ test("recording a payment", () => {
   equal(recordPayment(orderId, sessionId, 1900), true, "the first report marks the order paid");
   equal(recordPayment(orderId, sessionId, 1900), false, "a repeat report changes nothing");
 
-  let order = sql<{ status: string; days: number; stripeSessionId: string }>(`
+  let order = db.query<{ status: string; days: number; stripeSessionId: string }>`
     select status, round(extract(epoch from expiresAt - paidAt) / 86400)::int as days, stripeSessionId
       from orders where id = ${orderId}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   equal(order.status, "paid");
   equal(order.days, 30, "the link expires thirty days after payment");
@@ -68,7 +68,7 @@ test("a download link works five times", () => {
   equal(spendDownload(token), undefined, "the sixth download is refused");
   equal(linkState(findLink(token)!), "used");
 
-  let served = sql<{ n: number }>(`select count(*)::int as n from downloads where orderId = ${orderId}`).firstOrThrow();
+  let served = db.query<{ n: number }>`select count(*)::int as n from downloads where orderId = ${orderId}`.firstOrThrow();
   equal(served.n, DOWNLOAD_LIMIT, "every served download is counted for the product");
 });
 
@@ -76,7 +76,7 @@ test("an expired link is refused", () => {
   let productId = makeProduct("old", 1200);
   let orderId = makeOrder(uniqueEmail("buyer"), productId, 1200);
   recordPayment(orderId, unique("cs_test_3"), 1200);
-  sql(`update orders set expiresAt = now() - interval '1 minute' where id = ${orderId}`);
+  db.query`update orders set expiresAt = now() - interval '1 minute' where id = ${orderId}`;
 
   equal(spendDownload(tokenOf(orderId)), undefined);
   equal(linkState(findLink(tokenOf(orderId))!), "expired");
@@ -105,11 +105,11 @@ test("the library lists every purchase for one email", () => {
 
 test("the creator's dashboard and resend", () => {
   let owner = uniqueEmail("owner");
-  let creator = sql<{ id: string }>(`
+  let creator = db.query<{ id: string }>`
     insert into users (email, name, passwordHash, role)
          values (${owner}, 'Owner', crypt('secret-pass', genSalt('bf', 4)), 'admin')
       returning id
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   let before = loadDashboard();
   let productId = makeProduct("deck", 2900);

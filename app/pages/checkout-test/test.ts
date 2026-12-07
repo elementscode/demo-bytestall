@@ -1,4 +1,4 @@
-import { test, equal, sql } from "@elements/app";
+import { test, equal, db } from "@elements/app";
 import { openOrder } from "#app/pages/product/template";
 import { recordPayment, startCheckout } from "#app/shared/checkout";
 import { testCheckout } from "#app/shared/stripe";
@@ -11,12 +11,12 @@ import { findTestOrder, payTestOrder } from "./services";
 function makeProduct(): string {
   let slug = `field-notes-${crypto.randomUUID().slice(0, 8)}`;
 
-  return sql<{ id: string }>(`
+  return db.query<{ id: string }>`
     insert into products (slug, title, description, priceCents, coverType, coverData, fileName, fileType, fileSize, fileData)
          values (${slug}, 'Field Notes', 'about it', 1900, 'image/png', ${new Uint8Array([1, 2, 3])},
                  'field-notes.pdf', 'application/pdf', 4, ${new TextEncoder().encode("%PDF")})
       returning id
-  `).firstOrThrow().id;
+  `.firstOrThrow().id;
 }
 
 test("buying through the test checkout", async () => {
@@ -42,10 +42,10 @@ test("buying through the test checkout", async () => {
     recordPayment(orderId, `test_${orderId}`, item.amountCents);
   }
 
-  let paid = sql<{ status: string; stripeSessionId: string; amountCents: number; days: number }>(`
+  let paid = db.query<{ status: string; stripeSessionId: string; amountCents: number; days: number }>`
     select status, stripeSessionId, amountCents, round(extract(epoch from expiresAt - paidAt) / 86400)::int as days
       from orders where id = ${orderId}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   equal(paid.status, "paid");
   equal(paid.stripeSessionId, `test_${orderId}`);
@@ -59,7 +59,7 @@ test("buying through the test checkout", async () => {
   let links = linksForEmail(buyer);
   equal(links.length, 1, "the purchase is in the buyer's library");
 
-  let library = sql<{ n: number }>(`select count(*)::int as n from libraries where email = ${buyer}`).firstOrThrow();
+  let library = db.query<{ n: number }>`select count(*)::int as n from libraries where email = ${buyer}`.firstOrThrow();
   equal(library.n, 1, "the download email minted the library link");
 
   let file = spendDownload(links[0].downloadToken);
