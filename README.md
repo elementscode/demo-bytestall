@@ -1,12 +1,10 @@
 ![A digital store with card checkout, built by Claude Code on Elements: the creator's sales dashboard with total revenue, sales, downloads and buyers, and downloads per product.](https://elements.dev/demos/01a0f422-a1d8-7d6a-a748-48aa9dcb5a42/poster?v=e2588e93de52)
 
-# A digital store with card checkout, built by Claude Code on Elements
+# Build your own digital store
 
-> Bytestall is a full-stack app built with Claude Code on Elements.
+This repo is a finished digital store, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Card checkout with just an email, a five-use download link, a buyer library, and a creator dashboard with live sales.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f422-a1d8-7d6a-a748-48aa9dcb5a42) has the prompt that built this app.
+Card checkout with just an email, a five-use download link, a buyer library, and a creator dashboard with live sales. The [demo page](https://elements.dev/demos/01a0f422-a1d8-7d6a-a748-48aa9dcb5a42) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
